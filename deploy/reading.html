@@ -1,52 +1,210 @@
 <!doctype html>
-<html lang="zh-CN">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>读图与字段定义 · 交大卫星凌日月预报</title><link rel="stylesheet" href="styles.css"></head>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1220">
+  <link rel="icon" href="data:,">
+  <title>读图与科学说明 · 交大凌掠</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
 <body>
-<h1>读图、字段定义与依据</h1>
-<p><a href="./">返回预报</a> · <a href="design.md" download>下载完整设计规范（Markdown）</a></p>
-<h2>本版数据能表达什么</h2>
-<p>后端对日月与卫星的角偏差反解地面可见区域，覆盖闵行校区及邻近图示范围。区域表示这次凌星经过期间，各位置分别在各自时刻可能看到凌星；不是某个瞬间的共同覆盖，也不是卫星正下方的地面轨迹。只算导出的固定观测高度，未加入地形、楼顶或建筑遮挡。</p>
-<p>反解以局部二维角偏差 g(p,t) 为基础，展开为 g ≈ g₀ + J·Δp + v·Δt。令 n 垂直于 v，消去时间后求 |n·(g₀ + J·Δp)| ≤ 日月视半径 + 卫星视半径。等号给出接触边界，等式 n·(g₀ + J·Δp)=0 给出中心线；最近接时刻也随位置由展开式求出。尺寸未知时卫星视半径取零，表示卫星中心穿入日月圆盘的区域。</p>
-<p>使用 WGS84 椭球曲面上的观测点进行角几何计算，以校区局部米制坐标表达一阶反解，再转换回 WGS84 GeoJSON。接触线、校区顶点和内部位置用完整 SGP4 与日月星历回算。若接触边界采样偏差超过 5 m，就分片重新展开；无法收敛则构建失败，保留上版数据。5 m 是采样检查的数值目标，不是全域严格误差界，也不是 TLE 的真实轨道误差。后者尚未量化，不能画成概率误差带。</p>
-<p>同一事件可能覆盖全校区，中心线也可能在校外；显示整个校区并不表示使用任意缓冲圆。详情保留内部计算位置的精确数值时间及采样回算偏差。位置距离针对图示计算范围内的区域。可开启附近通知：距可见区不超过 100 米、未来 10 分钟内提醒，使用当地近似时刻；在可见区外使用导出观测点时刻。自动更新、附近通知、设备位置跟随可分别开关。系统挂起或关闭 App 后无法保证更新与通知。</p>
-<p>图示使用 Web Mercator，输入科学区域和位置为 WGS84，不混入 GCJ-02。建筑与校区边界来自交大地图；其校园 WMS 声明 CRS:84 / EPSG:3857，建筑接口自身未声明基准或测量精度，未作独立测绘核验。位置距离在后端的局部米制坐标中计算；超出图示计算范围时不作局部距离推断。区域内为 0，区域外为到最近边界的近似直线距离，不是步行距离。详情中的“距可见区”显示“区域内”时，仅表示该位置的坐标落在该事件的可见区域几何内；它不包含天气、建筑遮挡或轨道误差判断。</p>
-<p>校内底图保留交大原站的配色、道路和文字，由浏览器按当前视图加载源站同款 WMS 分块并叠加建筑矢量轮廓，不使用整张预渲染快照；道路和文字并非原生矢量。校外随视图在 z14–z19 间选择清晰的 OSM 瓦片，最多缓存 64 张、12 MiB，不预取其他层级或区域。地图可拖动和缩放，底图始终开启；点击区域不切换事件。事件、校区和天气数据按 manifest 哈希读取。</p>
-<h2>视觉编码</h2>
-<ul>
-<li>选中事件使用独立蓝色，邻近事件使用灰色；地图不绘制事件序号或推荐点。区域用浅填充，图例中的“接触边界”用实线，中心线用同色虚线；尺寸未知时该边界表示卫星中心穿入日月圆盘的条件，不是物理轮廓接触线。</li>
-<li>可见区域填充相对当前设备时间分为 ≤6 h、≤24 h、≤48 h 和 &gt;48 h，深浅系数分别为 1、0.65、0.4、0.2，选中事件填充透明度固定为 0.28，其他为时间系数乘以 0.07。边线保持不透明。</li>
-<li>时间远近与可靠性分开。没有把透明度解释为概率或轨道误差。当前没有轨道协方差或经校准的位置误差模型，因此没有 1σ / 3σ 图层。</li>
-<li>时间范围默认覆盖整份数据的完整起止时段；<code>filterEvents</code> 静默排除已发生事件，因此列表、筛选结果和默认地图叠加只出现未来事件，“全部数据覆盖时段”仍保留原时段。未来 6 / 24 / 96 小时仅在主动选择时收窄，并受数据结束时间限制。默认选择最早的尚未发生事件，固定叠加筛选结果按时间排序的前后各最多两条，两端不补足；相邻事件跨分页。列表每页最多 10 条。多区域重叠只是多个几何集合，不表示密度或概率。导出数据仍保留覆盖内全部事件；已发生事件若仍存在于当前或离线缓存的数据快照中，可通过事件链接查看详情。</li>
-<li>普通文字以 4.5:1 为最低对比度目标；必要的图形边线以 3:1 为目标。数字采用等宽数字，数字列右对齐，单位写在列标题中。选中状态另用边线和文字表达。</li>
-</ul>
-<h2>字段、时间与单位</h2>
-<table><thead><tr><th scope="col">字段</th><th scope="col">含义</th></tr></thead><tbody>
-<tr><td>时间</td><td>原始数据采用 UTC 的 ISO 8601 / RFC 3339 时间表示。界面固定采用 CST（中国标准时间，UTC+08:00），以最小角距时刻归属筛选时段。</td></tr>
-<tr><td>最近时刻</td><td>卫星中心与日/月中心角距最小的时刻，在导出的观测点计算。界面仅显示最近时刻，入凌、出凌仍保留在原始数据中。毫秒是数值计算结果的表示精度，不是预报的真实误差上限。</td></tr>
-<tr><td>持续时间 (s)</td><td>原始 duration_ms 除以 1000；原始毫秒字段为整数，可能存在不足一毫秒的截断。</td></tr>
-<tr><td>高度角 / 方位角 (°)</td><td>相对观测点几何地平线。方位角从北 0° 向东 90° 增加。未接入地形、建筑遮挡或现场折射修正。默认 15° 是可调整的界面筛选阈值，不是行业硬性标准。</td></tr>
-<tr><td>距离 (km)</td><td>观测点到卫星的空间距离，不是卫星距地表的轨道高度。</td></tr>
-<tr><td>角距 / 角直径 (″)</td><td>″ 为角秒，1° = 3600″，不表示时间秒。最小角距为卫星中心与日/月中心的角距离。</td></tr>
-<tr><td>卫星尺寸 (m)</td><td>优先采用有来源的物理跨度（ISS 最大跨度 109 m）。缺少物理跨度但有 Stellarium 雷达截面积 RCS 时，以 D = 2√(RCS/π) 估计等效圆直径，明确标为“RCS 等效估算”、低可信度；它不是卫星真实物理尺寸或光学轮廓，不生成虚假的尺寸范围。角半径 = atan(D/(2r))，角直径 = 2 × 角半径，r 为观测者到卫星的距离。候选筛选、接触时刻、可见区与界面使用同一半径。两类数据都缺失时保留未知，采用卫星中心穿过日/月视圆盘的条件，不将 0.1″ 显示占位值当作真实尺寸。</td></tr>
-<tr><td>反解区域与局部时刻</td><td>visibility.geometry 为图示范围内可见区，visibility.centerline 为中心线，visibility.boundaries 为真实接触边界；calculation_domain 表示计算范围，不绘制其裁切边缘；campus_geometry / campus_area_m2 单独保存校内交集和面积。models 保存局部展开、时间梯度和单位。maximum_sampled_boundary_error_m / maximum_sampled_time_error_s 是采样回算偏差；没有接触边界穿过校区时前者可为 null。orbital_uncertainty_m=null 表示真实轨道误差尚未量化。</td></tr>
-<tr><td>观测点</td><td>WGS84 纬度、经度和约 10 m 的 GNSS 椭球高。GeoJSON 坐标数组依 RFC 7946 为 [经度, 纬度]；表格明确分别标注。观测高度未接入地形测量，不等于现场实测海拔。</td></tr>
-<tr><td>轨道历元 / 外推时长</td><td>历元是轨道元素对应的时刻，不是下载时间。外推时长为事件时刻距历元的绝对时间差 (h)。超过六小时的轨道仍保留并标注。</td></tr>
-<tr><td>生成 / 下载 / 检查 / 上游发布时间</td><td>分别是预报生成、有效目录获取、主站最后请求及最后下载版本对应的上游发布时间。它们不能互相替代。“未知 / 尚未记录”不表示最新。</td></tr>
-<tr><td>未知值</td><td>未知不按 0 处理。构建数据中未知数值为 null。尺寸筛选暂未开放，未知尺寸事件保留；详情中未知字段不显示。</td></tr>
-<tr><td>亮度 / 受光状态</td><td>最近时刻的受光状态由 Skyfield / DE421 判断；在地影中直接标注。受光时采用 Stellarium 的 Starlink 经验、标准星等与相位修正、雷达截面积近似模型，按此顺序选择有依据的估算，显示“约 X.X 等”。星等越小越亮，未计大气消光、耀斑与半影增量，不代表肉眼可见；太阳凌星时尤其不能用星等代替圆盘背景下的可见性。缺少参数时显示“暂无星等估计”，不用默认星等补值。模型和参数来源见<a href="https://github.com/Stellarium/stellarium/blob/60e6060f843dd6b373cee5c14631969a9b5f1647/plugins/Satellites/src/Satellite.cpp">Stellarium 源码</a>及<a href="third-party.md">来源与许可</a>。</td></tr>
-</tbody></table>
-<h2>天气评分</h2>
-<p>天气为校区位置的缓存预报，不是每个观测点的现场测量。P0、P3、P12 分别表达事件时刻、±3 小时和 ±12 小时窗口内，算法对各模型集合成员晴朗条件的统计。各模型评分为三项的几何平均，再综合 ECMWF / GFS 模型。判定还使用模型分歧和运行间变化；提前量对应不同阈值。</p>
-<p>这些是模型指标，不是经真实观测校准的凌星观测成功概率，也不是轨道预测置信度。天气不可用时界面不展示原始占位零值为有效评分；原始 JSON 保留原数据。后端保留所有几何事件，不因天气或卫星地影排除。界面以全部、晴天、阴天三个选项卡筛选。</p>
-<h2>依据及适用范围</h2>
-<p>以下来源指导本项目，并不意味着本页面已获认证或所有项目规则均来自正式标准。</p>
-<ul>
-<li><a href="https://www.w3.org/TR/WCAG22/">WCAG 2.2</a>：对比度、键盘操作、信息不只依赖颜色。属于正式 Web 推荐标准。</li>
-<li><a href="https://colorbrewer2.org/learnmore/schemes.html">ColorBrewer</a>：类别数据与有序数值采用不同视觉编码。本项目使用自选的固定深色类别色，并非宣称采用某套原版调色板。</li>
-<li><a href="https://www.nature.com/articles/s41467-020-19160-7">Crameri 等，The misuse of colour in science communication</a>：避免彩虹渐变、感知不均匀及色觉障碍造成的误读。</li>
-<li><a href="https://gistbok-ltb.ucgis.org/current/concept/CV-03-010">UCGIS Typography</a>：地图文字层级和标签与对象的明确对应。</li>
-<li><a href="https://occultations.org/observing/software/ow/">IOTA / OccultWatcher</a>：地图、观测位置和事件列表的联动参考。</li>
-<li><a href="https://lucy.swri.edu/occ/mapguide.html">Lucy 掩星地图指南</a>：区分中心线、几何边界和误差边界；本项目绘制几何反解区域与中心线，不虚构未量化的轨道误差带。</li>
-<li><a href="https://www.rfc-editor.org/rfc/rfc3339">RFC 3339</a>、<a href="https://www.rfc-editor.org/rfc/rfc7946">RFC 7946</a>：分别作为时间与 GeoJSON 的交换格式依据。</li>
-</ul>
-</body></html>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-left">
+        <a class="brand" href="./" aria-label="返回交大凌掠主界面">
+          <span class="brand-mark" aria-hidden="true"></span>
+          <span class="brand-text">
+            <strong>交大凌掠</strong>
+            <small>读图与科学说明</small>
+          </span>
+        </a>
+      </div>
+
+      <div class="topbar-right">
+        <a class="btn-ghost btn-sm" href="./">← 返回预报</a>
+        <button class="icon-btn" type="button" id="reading-theme-toggle" aria-label="切换深色或浅色外观" title="切换外观（观星深色 / 户外高对比浅色）">
+          <svg class="icon-sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+          </svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="reading-page">
+    <section class="reading-hero">
+      <span class="eyebrow-sm">SJTU MINHANG · TRANSIT OBSERVATORY</span>
+      <h1>读图指南、字段定义与科学计算依据</h1>
+      <p>
+        本页面说明「交大凌掠 · 卫星凌日月计划」的交互地图、反解几何原理、凌星示意图视角、字段单位、天气集合评分与观测安全规范，帮助你在上海交通大学闵行校区准确规划卫星凌日与凌月拍摄。
+      </p>
+      <div class="reading-links">
+        <a class="btn-primary btn-sm" href="./">打开预报工作台</a>
+        <a class="btn-ghost btn-sm" href="https://github.com/beblugger/sjtu-transit-predictor" target="_blank" rel="noreferrer">GitHub 源码与构建</a>
+      </div>
+    </section>
+
+    <p class="solar-note" role="alert">
+      <strong>太阳观测安全警示：</strong>任何时候观测或拍摄卫星凌日，都必须在望远镜或相机镜头前端安装经过认证的专用巴德膜（太阳滤镜）。严禁肉眼直视太阳或使用未加滤镜的取景器与光学设备，哪怕仅一瞬也可能导致永久性视力损伤或烧毁设备。
+    </p>
+
+    <section class="reading-section">
+      <h2>1. 交互工作台与核心功能</h2>
+      <ul>
+        <li><strong>Canvas 校园底图与坐标体系</strong>：右侧地图基于 HTML5 Canvas 实时渲染，叠加 OpenStreetMap（ODbL）校园与周边底图及 WGS84 几何图层，支持鼠标滚轮/双指缩放、拖拽平移、一键适配当前凌星可见带与一键回到闵行校区。所有科学计算图层与站位坐标均严格使用 WGS84；仅在生成外部高德导航链接时按需做出口坐标转换，绝不混入科学图层。</li>
+        <li><strong>交互式站位设定与 GPS 定位</strong>：直接点击地图任意位置或点击地图工具栏的「GPS 定位」按钮，即可设定你的拍摄站位。系统会在本机实时计算该点是否位于可见带内、距可见边界与中心线的米制距离，以及该站位对应的精确本地凌星时刻（位置数据仅在本机运算，不会上传）。</li>
+        <li><strong>凌星示意图（地平 / 赤道双视角）</strong>：详情面板内置可切换视角的矢量示意图。<strong>地平视角</strong>以天顶向上（与肉眼及经纬仪/三脚架相机画面一致），通过当地纬度与目标方位/高度角旋转投影；<strong>赤道视角</strong>以天球北极向上，方便使用赤道仪追踪的观测者对照。</li>
+        <li><strong>日历导出（.ics）与深链分享</strong>：在事件详情中可一键导出包含入凌/最近时刻、目标方位高度角、天气摘要与拍摄站位坐标的标准 <code>.ics</code> 日历文件，也可复制直达该事件的深链 URL 分享给同行观测者。</li>
+        <li><strong>深色观星 / 浅色户外双主题</strong>：默认提供低眩光深色观星界面，点击右上角外观按钮可一键切换为日光下高对比浅色主题。</li>
+      </ul>
+    </section>
+
+    <section class="reading-section">
+      <h2>2. 可见区域的几何反解原理</h2>
+      <p>
+        后端对太阳/月球与卫星的角偏差反解地面可见区域，覆盖闵行校区及邻近图示计算范围。地图上绘制的可见区域表示在本次凌星经过期间，区域内不同位置分别在各自对应的时刻可能看到凌星；它不是某一瞬间的共同投影，也不是卫星星下点轨迹。当前计算采用导出的固定椭球高（约 10 m），未计入地形起伏、楼顶高差或周边建筑遮挡。
+      </p>
+      <p>
+        反解以局部二维角偏差 <code>g(p, t)</code> 为基础，在参考点与参考时刻附近作一阶展开 <code>g ≈ g₀ + J·Δp + v·Δt</code>。令 <code>n</code> 垂直于相对角速度 <code>v</code>，消去时间后求解 <code>|n·(g₀ + J·Δp)| ≤ 日月视半径 + 卫星视半径</code>。等号对应真实接触边界，<code>n·(g₀ + J·Δp) = 0</code> 给出中心线；不同站位的最近接时刻亦由局部时间梯度给出。当卫星尺寸未知时，卫星视半径取 0，表示卫星中心穿入日/月视圆盘的几何条件。
+      </p>
+      <p>
+        所有角几何计算均在 WGS84 椭球曲面上执行，并以校区局部米制坐标表达展开后再转回 WGS84 GeoJSON。接触边界、校区边界顶点及内部抽样点均用完整 SGP4 轨道模型与 JPL DE421 星历回算检验：若接触边界采样偏差超过 <code>5 m</code>，则分片重新展开；若无法收敛则构建失败并保留上一版数据。需注意 <code>5 m</code> 是几何展开的数值采样检验目标，并非全域严格误差界，更不是 TLE 轨道的真实预报误差——后者目前尚未量化，因此界面刻意不绘制未校准的概率误差带。
+      </p>
+    </section>
+
+    <section class="reading-section">
+      <h2>3. 视觉编码与图例说明</h2>
+      <div class="reading-swatch-grid">
+        <div class="reading-swatch-item">
+          <i class="swatch campus" aria-hidden="true"></i>
+          <div><strong>闵行校区边界</strong>校园地理参考轮廓</div>
+        </div>
+        <div class="reading-swatch-item">
+          <i class="swatch nominal" data-target="sun" aria-hidden="true"></i>
+          <div><strong>凌日可见带</strong>实线接触边界与琥珀色半透明填充</div>
+        </div>
+        <div class="reading-swatch-item">
+          <i class="swatch nominal" data-target="moon" aria-hidden="true"></i>
+          <div><strong>凌月可见带</strong>实线接触边界与紫罗兰色半透明填充</div>
+        </div>
+        <div class="reading-swatch-item">
+          <i class="swatch centerline" aria-hidden="true"></i>
+          <div><strong>中心线（虚线）</strong>卫星中心精准穿过日/月圆心的地面轨迹</div>
+        </div>
+        <div class="reading-swatch-item">
+          <i class="swatch station" aria-hidden="true"></i>
+          <div><strong>拍摄站位</strong>用户点击或 GPS 设定的本地评估点</div>
+        </div>
+      </div>
+      <ul>
+        <li>同一事件可能覆盖整个校区，中心线也可能落在校外；满屏可见带反映几何覆盖，而非任意缓冲圆。</li>
+        <li>列表默认自动隐藏已过事件，仅展示未来窗口；若当前数据快照内已无未来事件，界面顶部会提示并允许查看归档快照。</li>
+        <li>界面所有时间、角度、距离、角直径与倒计时均采用等宽数字（<code>tabular-nums</code>），避免实时刷新跳动；关键状态同时使用文字、符号与色块编码，不只依赖单一颜色。</li>
+      </ul>
+    </section>
+
+    <section class="reading-section">
+      <h2>4. 字段、时间与物理单位</h2>
+      <div class="reading-table-wrap">
+        <table class="reading-table">
+          <thead>
+            <tr>
+              <th scope="col">字段</th>
+              <th scope="col">定义与计算说明</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>时间（CST）</td>
+              <td>原始数据使用 UTC 的 ISO 8601 / RFC 3339 时间戳；界面统一换算为中国标准时间 CST（UTC+08:00），并以最小角距时刻归属时间筛选窗口。</td>
+            </tr>
+            <tr>
+              <td>入凌 / 最近 / 出凌</td>
+              <td>分别对应卫星边缘（或中心，当尺寸未知时）接触、最接近与离开日/月圆盘的时刻。设定站位后，站位卡片将优先给出该站位对应的本地最近时刻。毫秒表示数值求解精度，不代表 TLE 真实误差上限。</td>
+            </tr>
+            <tr>
+              <td>持续时长 (s)</td>
+              <td>由 <code>duration_ms / 1000</code> 换算；单次低轨卫星凌星通常仅持续 0.3–2.0 秒，建议提前连拍或录制高帧率视频。</td>
+            </tr>
+            <tr>
+              <td>高度角 / 方位角 (°)</td>
+              <td>相对观测点几何地平线；方位角自正北 0° 顺时针递增（东 90°、南 180°、西 270°）。未计建筑遮挡与现场大气折射修正。默认最低高度角 15° 为可调筛选阈值。</td>
+            </tr>
+            <tr>
+              <td>空间距离 (km)</td>
+              <td>观测点到卫星的斜距（slant range），而非卫星距地表的星下点轨道高度。</td>
+            </tr>
+            <tr>
+              <td>角距 / 角直径 (″)</td>
+              <td><code>″</code> 表示角秒（1° = 3600″）。最小角距为卫星中心与日/月圆心的角距；角直径越大，望远镜下卫星剪影越容易分辨。</td>
+            </tr>
+            <tr>
+              <td>卫星尺寸 (m)</td>
+              <td>优先采用有来源的物理最大跨度（如 ISS 109 m、天宫空间站等重点目标）。缺失物理尺寸但有 Stellarium 雷达截面积（RCS）时，按等效圆直径 <code>D = 2√(RCS/π)</code> 估算并明确标注为低可信度 RCS 估算；两者皆缺失时保留未知，采用中心穿盘几何条件。</td>
+            </tr>
+            <tr>
+              <td>亮度 / 受光状态</td>
+              <td>由 Skyfield 与 JPL DE421 判断卫星最近时刻是否处于地球本影。受光时按 Stellarium 的 Starlink 经验模型、标准星等相位修正或 RCS 近似估算视星等（未计大气消光与耀斑）。凌日观测看重暗剪影而非星等；缺参数时不补默认值。</td>
+            </tr>
+            <tr>
+              <td>轨道历元 / 外推时长</td>
+              <td>历元为 TLE 轨道根数对应的基准时刻（非下载时间）。外推时长为事件时刻与历元的绝对时间差（小时）；外推越长，实际过境时刻与地面带位置偏移风险越高。</td>
+            </tr>
+            <tr>
+              <td>距可见带 / 中心线</td>
+              <td>在局部米制坐标中计算直线距离（非步行路径）。显示「区域内」仅代表该 WGS84 坐标落入几何可见多边形，不包含云量、建筑遮挡或轨道漂移判断。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="reading-section">
+      <h2>5. 天气评分与集合预报</h2>
+      <p>
+        预报天气基于上海交通大学闵行校区参考点的缓存气象数据（非各拍摄点的实时现场实测）。系统综合 ECMWF 与 GFS 确定性及集合预报，分别统计事件时刻（P0）、±3 小时（P3）与 ±12 小时（P12）窗口内的晴朗成员比例，并结合模型间分歧度与相邻运行稳定性给出是否达标提示。
+      </p>
+      <p>
+        天气评分是气象模型指标，不代表经观测校准的成功概率，也与轨道计算精度相互独立。后端始终保留全部几何凌星事件，不因阴天或地影丢弃；你可以在筛选栏随时关闭「仅晴朗」查看完整几何预报。
+      </p>
+    </section>
+
+    <section class="reading-section">
+      <h2>6. 数据来源与参考标准</h2>
+      <ul>
+        <li><strong>轨道与星历数据</strong>：<a href="https://celestrak.org/" target="_blank" rel="noreferrer">CelesTrak</a>（及社区备用镜像）、<a href="https://ssd.jpl.nasa.gov/planets/eph_export.html" target="_blank" rel="noreferrer">NASA JPL DE421</a> 精密行星历表。</li>
+        <li><strong>气象与星等模型</strong>：<a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a>（CC BY 4.0）、<a href="https://github.com/Stellarium/stellarium" target="_blank" rel="noreferrer">Stellarium</a> 卫星亮度与 RCS 模型参数。</li>
+        <li><strong>底图与地理数据</strong>：<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors (ODbL)</a> 校园与周边道路建筑底图。</li>
+        <li><strong>设计与制图参考</strong>：<a href="https://www.w3.org/TR/WCAG22/" target="_blank" rel="noreferrer">WCAG 2.2</a> 无障碍对比与键盘操作规范、<a href="https://www.nature.com/articles/s41467-020-19160-7" target="_blank" rel="noreferrer">Crameri 等科学色彩使用规范</a>、<a href="https://lucy.swri.edu/occ/mapguide.html" target="_blank" rel="noreferrer">Lucy 掩星地图指南</a>（严格区分接触边界、中心线与未量化误差）、<a href="https://www.rfc-editor.org/rfc/rfc3339" target="_blank" rel="noreferrer">RFC 3339</a> 与 <a href="https://www.rfc-editor.org/rfc/rfc7946" target="_blank" rel="noreferrer">RFC 7946</a>。</li>
+      </ul>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      const root = document.documentElement;
+      const meta = document.querySelector('meta[name="theme-color"]');
+      const keys = ['sjtu-transit-theme', 'transit-theme', 'theme'];
+      let saved = null;
+      for (const k of keys) {
+        try { const v = localStorage.getItem(k); if (v === 'light' || v === 'dark') { saved = v; break; } } catch {}
+      }
+      const apply = theme => {
+        root.setAttribute('data-theme', theme);
+        if (meta) meta.setAttribute('content', theme === 'light' ? '#eef3f8' : '#0b1220');
+      };
+      if (saved) apply(saved);
+      document.getElementById('reading-theme-toggle')?.addEventListener('click', () => {
+        const next = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+        apply(next);
+        try { localStorage.setItem('sjtu-transit-theme', next); } catch {}
+      });
+    })();
+  </script>
+</body>
+</html>

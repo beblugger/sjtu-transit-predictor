@@ -1,140 +1,324 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="dark">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="color-scheme" content="light">
-  <title>交大卫星凌日月预报</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="交大凌掠 · 上海交通大学闵行校区卫星凌日与凌月精确预报。查看凌星可见带、拍摄站位评估、地平/赤道视角示意图与天气条件。">
+  <meta name="theme-color" content="#0b1220">
   <link rel="icon" href="data:,">
-  <meta name="theme-color" content="#193f64">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="assets/icon-192.png">
+  <title>交大凌掠 · 卫星凌日月计划</title>
   <link rel="stylesheet" href="styles.css">
-  <link rel="modulepreload" href="data.mjs">
-  <link rel="modulepreload" href="bands.mjs">
-  <link rel="modulepreload" href="first-screen.mjs">
-  <link rel="modulepreload" href="core.mjs">
-  <link rel="modulepreload" href="presentation.mjs">
-  <link rel="modulepreload" href="map.mjs">
-  <link rel="modulepreload" href="reminders.mjs">
   <script type="module" src="app.mjs"></script>
 </head>
 <body>
-<a class="skip-link" href="#application">跳至预测内容</a>
-<header class="site-header">
-  <div class="brand"><span class="brand-mark" aria-hidden="true">◉</span><div><p class="eyebrow">SJTU · TRANSIT OBSERVATORY</p><h1>交大卫星凌日月预报</h1></div></div>
-  <div class="header-meta"><span>上海交通大学 · 闵行校区</span><span class="timezone">CST / UTC+08:00</span></div>
-</header>
-<main id="application" hidden>
-  <section class="map-card" aria-labelledby="map-title">
-    <div class="section-heading"><h2 id="map-title">预测图</h2></div>
-    <div class="actions map-toolbar">
-      <button id="zoom-in" type="button" aria-label="放大地图">＋</button><button id="zoom-out" type="button" aria-label="缩小地图">−</button><button id="zoom-reset" type="button">全部</button><output id="zoom-level">1×</output>
-      <div class="map-legend" aria-label="地图图例"><span><i class="legend-line" aria-hidden="true"></i>接触边界</span><span><i class="legend-line dashed" aria-hidden="true"></i>中心线</span><span><i class="legend-line campus" aria-hidden="true"></i>校区</span><span><i class="legend-dot" aria-hidden="true"></i>当前选中</span><span><i class="legend-dot adjacent" aria-hidden="true"></i>相邻事件</span></div>
-    </div>
-    <div class="map-frame" tabindex="0" aria-label="校区预测范围图，可拖动平移，用加减键、滚轮或双指缩放"><svg id="map" viewBox="0 0 960 560" role="group" aria-labelledby="map-description"><title id="map-description">WGS84 校区范围和选中事件的反解可见区域</title></svg></div>
-    <p id="map-status"></p>
-    <p class="map-attribution">校内：<a href="https://map.sjtu.edu.cn/">交大电子地图</a> · 校外 © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></p>
-  </section>
-
-  <form id="filters" aria-labelledby="filter-title">
-    <div class="section-heading"><h2 id="filter-title">筛选</h2><span class="section-note">找到适合你的观测时刻</span></div>
-    <fieldset id="filter-controls" disabled>
-      <legend class="visually-hidden">事件条件</legend>
-      <div class="filter-choice"><span id="target-title">目标</span><div class="filter-tabs" role="tablist" aria-labelledby="target-title">
-        <button type="button" role="tab" data-target="all" aria-selected="true" tabindex="0">全部</button>
-        <button type="button" role="tab" data-target="sun" aria-selected="false" tabindex="-1">太阳</button>
-        <button type="button" role="tab" data-target="moon" aria-selected="false" tabindex="-1">月亮</button>
-      </div></div><input type="hidden" id="target" value="all">
-      <label>搜索卫星名 / NORAD 编号 <input id="search" type="search" autocomplete="off" placeholder="卫星名称或编号"></label>
-      <label>起始时间（CST） <input id="from" type="datetime-local" step="1" required></label>
-      <label>结束时间（CST） <input id="to" type="datetime-local" step="1" required></label>
-      <label>最低高度角 (°) <input id="min-altitude" type="number" min="0" max="90" step="1" value="15"></label>
-      <!-- 尺寸目录完善后再启用。筛选逻辑暂固定 minDiameter=0、keepUnknown=true。
-      <label>最小卫星角直径 (″) <input id="min-diameter" type="number" min="0" step="0.1" value="0"></label>
-      <label><input id="keep-unknown" type="checkbox" checked> 保留尺寸未知的事件</label>
-      -->
-      <div class="filter-choice"><span id="weather-title" class="weather-heading" data-weather-trigger aria-describedby="weather-tooltip">天气</span><div id="weather-filter-hint" class="filter-tabs" role="tablist" aria-labelledby="weather-title">
-        <button type="button" role="tab" id="weather-all" data-weather="all" aria-selected="false" tabindex="-1">全部</button>
-        <button type="button" role="tab" id="weather-clear" data-weather="clear" aria-selected="true" tabindex="0">晴天</button>
-        <button type="button" role="tab" id="weather-overcast" data-weather="overcast" aria-selected="false" tabindex="-1">阴天</button>
-      </div></div><input type="hidden" id="weather" value="clear">
-      <label>排序 <select id="sort"><option value="time">时间从近到远</option><option value="altitude">高度角从高到低</option><option value="diameter">角直径从大到小</option><option value="distance">距可见区从近到远</option></select></label>
-      <label>距可见区最大距离 (m) <input id="max-distance" type="number" min="0" step="any" placeholder="不限" disabled aria-describedby="distance-filter-hint"></label>
-      <span id="distance-filter-hint" class="selection-hint">设置位置后可用，留空不限距离。</span>
-      <label class="checkbox-label"><input id="inside-only" type="checkbox" disabled> 仅显示我的位置可见的事件</label>
-      <div class="actions">
-        <button type="button" data-hours="6">未来 6 小时</button><button type="button" data-hours="24">未来 24 小时</button><button type="button" data-hours="96">未来 96 小时</button>
-        <button id="all-coverage" type="button">全部数据覆盖时段</button><button id="reset" type="button">恢复默认筛选</button>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-left">
+        <a class="brand" href="./" aria-label="交大凌掠 · 卫星凌日月计划">
+          <span class="brand-mark" aria-hidden="true"></span>
+          <span class="brand-text">
+            <strong>交大凌掠</strong>
+            <small>闵行校区 · 卫星凌日月计划</small>
+          </span>
+        </a>
       </div>
-    </fieldset>
-    <p id="filter-error" role="alert"></p>
-  </form>
 
-  <section class="events-card" aria-labelledby="events-title">
-    <h2 id="events-title">事件列表</h2>
-    <p class="selection-hint">每页 10 条 · 点击整行查看详情，方向键移动、回车选择。</p>
-    <p id="result-count" role="status" aria-live="polite"></p>
-    <div class="actions">
-      <button id="previous" type="button">上一页</button><span id="page-status"></span><button id="next" type="button">下一页</button>
-      <label>页码 <input id="page-jump" type="number" min="1" step="1" value="1" inputmode="numeric"></label><button id="go-page" type="button">跳转</button>
+      <div class="topbar-right">
+        <button type="button" class="weather-pill" id="weather-pill" title="闵行校区当前预报天气（点击查看数据与天气详情）">
+          <span class="weather-pill-icon" id="weather-pill-icon" aria-hidden="true">☁</span>
+          <span id="weather-pill-text">天气读取中</span>
+        </button>
+
+        <div class="live-clock" title="当前北京时间 (UTC+08:00)">
+          <span class="clock-tz">CST</span>
+          <time id="live-clock">--:--:--</time>
+        </div>
+
+        <button type="button" class="source-state" id="data-state-btn" data-state="loading" aria-haspopup="dialog" title="查看数据版本与更新状态">
+          <i class="pulse-dot" aria-hidden="true"></i>
+          <span id="data-state-text">读取中</span>
+        </button>
+
+        <button class="icon-btn" type="button" id="theme-toggle" aria-label="切换深色或浅色外观" title="切换外观（观星深色 / 户外高对比浅色）">
+          <svg class="icon-sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+          </svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </button>
+      </div>
     </div>
-    <div class="table-scroll" tabindex="0" aria-label="凌星事件表">
-      <div id="events-header"></div>
-      <div id="events" tabindex="0" aria-label="凌星事件分页列表，可上下滑动翻页"></div>
+  </header>
+
+  <main class="app-main">
+    <section class="workspace overview-workspace" id="workspace">
+      <aside class="sidebar mission-rail" id="mission-rail" aria-label="凌星事件筛选、列表与详情面板">
+        <div class="sky-strip" id="sky-strip" aria-label="闵行校区当前日月天体位置">
+          <div class="sky-chip" id="sky-sun" data-body="sun">
+            <span class="sky-icon" aria-hidden="true">☀</span>
+            <span class="sky-label">太阳</span>
+            <strong id="sky-sun-val">—</strong>
+          </div>
+          <div class="sky-chip" id="sky-moon" data-body="moon">
+            <span class="sky-icon" aria-hidden="true">☾</span>
+            <span class="sky-label">月球</span>
+            <strong id="sky-moon-val">—</strong>
+          </div>
+        </div>
+
+        <div class="snapshot-banner" id="snapshot-banner" role="status" hidden>
+          <span id="snapshot-banner-text"></span>
+          <button type="button" class="btn-ghost btn-xs" id="snapshot-banner-action">刷新</button>
+        </div>
+
+        <!-- ==================== BROWSE VIEW ==================== -->
+        <div class="browse-view" id="browse-view">
+          <div class="filter-bar" id="filter-bar" aria-label="事件筛选条件">
+            <div class="filter-row filter-row-primary">
+              <div class="segmented-control" role="group" aria-label="凌星目标">
+                <button type="button" class="seg-btn" data-target="all" aria-pressed="true">全部</button>
+                <button type="button" class="seg-btn" data-target="sun" aria-pressed="false">☀ 凌日</button>
+                <button type="button" class="seg-btn" data-target="moon" aria-pressed="false">☾ 凌月</button>
+              </div>
+
+              <div class="window-chips" role="group" aria-label="时间范围">
+                <button type="button" class="window-chip" data-window="all" aria-pressed="true">全部</button>
+                <button type="button" class="window-chip" data-window="today" aria-pressed="false">今天</button>
+                <button type="button" class="window-chip" data-window="tomorrow" aria-pressed="false">明天</button>
+                <button type="button" class="window-chip" data-window="24h" aria-pressed="false">24h</button>
+              </div>
+            </div>
+
+            <div class="search-box">
+              <svg class="search-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="7"></circle>
+                <path d="m20 20-3.5-3.5"></path>
+              </svg>
+              <label for="search" class="visually-hidden">搜索卫星名或 NORAD 编号</label>
+              <input id="search" type="search" placeholder="搜索卫星名 / NORAD（如 ISS、CSS）…" autocomplete="off" maxlength="48">
+              <button type="button" class="search-clear" id="search-clear" aria-label="清空搜索" hidden>×</button>
+            </div>
+
+            <div class="chip-row" role="group" aria-label="快捷筛选">
+              <button type="button" class="chip-toggle" id="chip-clear" aria-pressed="true">仅晴朗</button>
+              <button type="button" class="chip-toggle" id="chip-hide-starlink" aria-pressed="false">隐藏星链</button>
+              <button type="button" class="chip-toggle" id="chip-hide-geo" aria-pressed="true">仅低轨</button>
+              <button type="button" class="chip-toggle" id="chip-inside-only" aria-pressed="false" disabled>仅我站位</button>
+              <button type="button" class="chip-toggle chip-more" id="chip-more" aria-expanded="false" aria-controls="more-filters">更多 ▾</button>
+            </div>
+
+            <div class="more-filters" id="more-filters" hidden>
+              <div class="more-filters-grid">
+                <label class="select-field" for="sort">
+                  <span>排序方式</span>
+                  <select id="sort">
+                    <option value="time">时间最近</option>
+                    <option value="diameter">重点/角直径最大</option>
+                    <option value="altitude">高度角最高</option>
+                    <option value="distance">离我站位最近</option>
+                  </select>
+                </label>
+
+                <label class="select-field" for="min-altitude">
+                  <span>最低高度角</span>
+                  <select id="min-altitude">
+                    <option value="0">不限高度</option>
+                    <option value="5">≥ 5°</option>
+                    <option value="15" selected>≥ 15°</option>
+                    <option value="30">≥ 30°</option>
+                  </select>
+                </label>
+              </div>
+
+              <div class="more-filters-footer">
+                <label class="checkbox-inline" for="sized-only">
+                  <input type="checkbox" id="sized-only">
+                  <span>仅显示重点目标或有尺寸估算</span>
+                </label>
+                <button type="button" id="reset-filters" class="btn-ghost btn-xs">恢复默认</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="list-header">
+            <span id="result-summary" class="result-summary" role="status" aria-live="polite">正在读取预报…</span>
+            <span id="featured-count" class="featured-badge" hidden></span>
+          </div>
+
+          <div class="list-scroll">
+            <p id="list-message" class="empty-note">正在读取并校验卫星凌星数据…</p>
+            <ul id="event-list" class="event-list" aria-label="卫星凌日月事件列表"></ul>
+            <button type="button" id="load-more" class="btn-ghost btn-sm load-more-btn" hidden>加载更多</button>
+          </div>
+        </div>
+
+        <!-- ==================== DETAIL / INSPECTOR VIEW ==================== -->
+        <div class="detail-panel" id="detail-view" hidden>
+          <div class="detail-topbar">
+            <button type="button" id="back-to-list" class="btn-ghost btn-xs">← 返回列表</button>
+            <div class="detail-topbar-tags">
+              <span id="detail-target-pill" class="target-chip"></span>
+              <span id="detail-countdown" class="countdown-chip"></span>
+            </div>
+          </div>
+
+          <div class="detail-scroll">
+            <section class="detail-identity-card" aria-labelledby="detail-title">
+              <h2 id="detail-title" tabindex="-1"></h2>
+              <p id="detail-subtitle" class="detail-subtitle"></p>
+              <div class="detail-actions">
+                <button type="button" id="export-ics" class="btn-primary btn-xs">加入日历 (.ics)</button>
+                <button type="button" id="copy-link" class="btn-ghost btn-xs">复制链接</button>
+                <span id="action-toast" class="action-toast" role="status" aria-live="polite"></span>
+              </div>
+            </section>
+
+            <p id="solar-note" class="solar-note" role="alert" hidden>
+              <strong>观测安全警示：</strong>观测或拍摄卫星凌日必须全程使用专业巴德膜或太阳滤镜，切勿肉眼或通过无滤镜光学仪器直视太阳。
+            </p>
+
+            <section class="detail-card station-card" id="station-card" aria-label="拍摄站位评估">
+              <div class="station-card-head">
+                <span class="eyebrow-sm">拍摄站位评估</span>
+                <span id="station-badge" class="station-badge">未设定</span>
+              </div>
+              <strong id="station-place" class="station-place">未选定站位</strong>
+              <p id="station-coord" class="coord-line">点击右侧地图任意位置设定拍摄点</p>
+
+              <div id="station-local-time-wrap" class="station-local-time-wrap" hidden>
+                <span class="station-local-label">此站位预计最近时刻</span>
+                <strong id="station-local-time" class="station-local-time"></strong>
+                <small id="station-centerline-dist" class="station-centerline-dist"></small>
+              </div>
+
+              <div class="station-actions" id="station-actions">
+                <button type="button" id="detail-locate-btn" class="btn-ghost btn-xs">定位我</button>
+                <button type="button" id="copy-coord-btn" class="btn-ghost btn-xs" hidden>复制坐标</button>
+                <a id="nav-amap-link" class="btn-ghost btn-xs" href="#" target="_blank" rel="noreferrer" hidden>高德导航 ↗</a>
+                <button type="button" id="clear-station-btn" class="btn-ghost btn-xs" hidden>清除</button>
+              </div>
+            </section>
+
+            <section class="detail-card diagram-card" id="diagram-card" aria-label="凌星示意图">
+              <div class="card-head">
+                <h3>凌星示意图</h3>
+                <div class="diagram-mode-toggle" role="group" aria-label="示意图视角">
+                  <button type="button" data-diagram-mode="horizon" aria-pressed="true">地平视角</button>
+                  <button type="button" data-diagram-mode="celestial" aria-pressed="false">赤道视角</button>
+                </div>
+              </div>
+              <div class="diagram-stage">
+                <svg id="transit-diagram" viewBox="0 0 340 245" role="img" aria-labelledby="transit-title transit-desc">
+                  <title id="transit-title">凌星路径示意图</title>
+                  <desc id="transit-desc">卫星穿过太阳或月球视圆盘的相对路径示意图</desc>
+                </svg>
+              </div>
+              <p id="transit-caption" class="diagram-caption"></p>
+            </section>
+
+            <div id="key-metrics" class="key-metrics" aria-label="关键观测参数"></div>
+
+            <details id="tech-details" class="detail-card tech-details">
+              <summary>技术参数与审计明细</summary>
+              <div class="tech-group">
+                <h4>轨道与几何计算</h4>
+                <dl id="tech-fields" class="tech-dl"></dl>
+              </div>
+              <div class="tech-group">
+                <h4>天气模型与评分证据</h4>
+                <dl id="weather-evidence-fields" class="tech-dl"></dl>
+              </div>
+            </details>
+          </div>
+        </div>
+      </aside>
+
+      <!-- ==================== RIGHT MAP STAGE ==================== -->
+      <section class="map-stage" aria-label="闵行校区凌星可见区域图">
+        <div class="map-frame">
+          <canvas id="campus-map" tabindex="0" aria-label="闵行校区凌星可见区域地图。点击地图任意位置设置拍摄站位，滚轮缩放，拖拽平移。"></canvas>
+
+          <div class="map-hud" id="map-hud">
+            <div class="hud-info">
+              <strong id="hud-title">闵行校区凌星可见区域</strong>
+              <p id="hud-subtitle">点击左侧事件预览可见带 · 点击地图设拍摄站位</p>
+            </div>
+            <div class="hud-actions">
+              <button type="button" id="hud-detail-btn" class="btn-primary btn-xs" hidden>查看拍摄详情 →</button>
+            </div>
+          </div>
+
+          <div class="map-tools" aria-label="地图控制">
+            <button type="button" data-map-action="in" aria-label="放大地图" title="放大 (+)">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>
+            </button>
+            <button type="button" data-map-action="out" aria-label="缩小地图" title="缩小 (−)">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14"></path></svg>
+            </button>
+            <button type="button" data-map-action="fit-event" aria-label="适配当前可见带" title="适配可见带">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"></path></svg>
+            </button>
+            <button type="button" data-map-action="fit-campus" aria-label="回到闵行校区范围" title="回到校区 (0)">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"></path><path d="M5 9.5V20h14V9.5"></path></svg>
+            </button>
+            <button type="button" id="locate-me-btn" aria-label="使用 GPS 定位我的当前位置" title="GPS 定位">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v4M12 18v4M2 12h4M18 12h4"></path></svg>
+            </button>
+          </div>
+
+          <div class="north" id="map-north" aria-hidden="true">N</div>
+          <div class="map-scale" id="map-scale-wrap" aria-hidden="true"><i id="map-scale"></i><span id="map-scale-value"></span></div>
+          <div class="map-tooltip" id="map-tooltip" hidden></div>
+          <span class="map-note" id="map-notice" role="status" hidden></span>
+        </div>
+
+        <div class="map-bar">
+          <div class="legend" aria-label="地图图例">
+            <span><i class="swatch campus"></i>校区</span>
+            <span id="legend-sun"><i class="swatch nominal" data-target="sun"></i>凌日带</span>
+            <span id="legend-moon"><i class="swatch nominal" data-target="moon"></i>凌月带</span>
+            <span><i class="swatch centerline"></i>中心线</span>
+            <span><i class="swatch station"></i>拍摄站位</span>
+          </div>
+
+          <div class="map-attribution">
+            <span class="hint-text">滚轮缩放 · 点击地图设拍摄站位</span>
+            <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap (ODbL)</a>
+            <a href="reading.html">读图与科学说明</a>
+          </div>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <dialog id="status-dialog" class="status-dialog" aria-labelledby="status-dialog-title">
+    <div class="dialog-shell">
+      <header class="dialog-head">
+        <h2 id="status-dialog-title">数据与时效</h2>
+        <button type="button" id="close-status-dialog" class="dialog-close" aria-label="关闭">×</button>
+      </header>
+
+      <div class="dialog-body">
+        <ul id="data-notices" class="notice-list" aria-live="polite"></ul>
+        <dl id="metadata-fields" class="tech-dl"></dl>
+      </div>
+
+      <footer class="dialog-foot">
+        <button type="button" id="reload-data" class="btn-primary btn-sm">重新读取数据</button>
+        <div class="dialog-foot-links">
+          <a href="reading.html" class="btn-ghost btn-sm">字段与读图说明</a>
+          <a href="https://github.com/beblugger/sjtu-transit-predictor" target="_blank" rel="noreferrer" class="btn-ghost btn-sm">GitHub</a>
+        </div>
+      </footer>
     </div>
-  </section>
+  </dialog>
 
-
-  <section class="location-card" aria-labelledby="location-title">
-    <h2 id="location-title">位置（可选）</h2>
-    <form id="location-form">
-      <label>纬度 (°N, WGS84) <input id="latitude" type="number" min="-90" max="90" step="any" value="31.02807" required></label>
-      <label>经度 (°E, WGS84) <input id="longitude" type="number" min="-180" max="180" step="any" value="121.42839" required></label>
-      <button type="submit">设置位置</button><button id="locate" type="button">使用设备定位</button><button id="clear-location" type="button">清除位置</button>
-    </form>
-    <p id="location-status" role="status">未设置位置。位置只用于本机计算距可见区的距离，不会上传。</p>
-  </section>
-  <section id="detail" aria-labelledby="detail-title" tabindex="-1">
-    <h2 id="detail-title">事件详情</h2><p id="detail-empty">从事件列表选择事件。</p>
-    <div id="detail-content" hidden>
-      <p id="detail-name"></p><figure id="transit-figure"><svg id="transit-diagram" viewBox="0 0 360 270" role="img" aria-labelledby="transit-title transit-description"></svg><figcaption id="transit-caption"></figcaption></figure><dl id="detail-fields" class="metadata"></dl>
-      <details id="calculation-detail"><summary>计算详情</summary><dl id="calculation-fields" class="metadata"></dl></details>
-
-
-      <div class="actions"><button id="share" type="button">复制事件链接</button></div>
-      <p id="share-status" role="status"></p>
-    </div>
-  </section>
-  <section class="settings-card" aria-labelledby="settings-title">
-    <div class="section-heading"><h2 id="settings-title">更新与提醒</h2><button id="install-app" type="button" hidden>安装 App</button></div>
-    <div class="app-settings">
-      <label class="checkbox-label"><input id="auto-update" type="checkbox" checked> 自动更新数据（每 5 分钟及回到 App 时）</label>
-      <label class="checkbox-label"><input id="nearby-notifications" type="checkbox"> 附近事件通知（100 米内 · 未来 10 分钟）</label>
-      <label class="checkbox-label"><input id="follow-device" type="checkbox"> 跟随设备位置</label>
-    </div>
-    <p class="selection-hint">提醒以你设置的位置到可见区的距离为准，检查全部事件，不受列表筛选影响。跟随设备位置开启后使用实时定位；关闭时使用手动位置。</p>
-    <p class="selection-hint">请保持 App 打开；系统挂起或关闭后无法保证更新与提醒。iPhone / iPad 请先添加到主屏幕，再开启通知。</p>
-    <p id="app-status" class="selection-hint" role="status"></p>
-    <p id="notification-status" class="selection-hint" role="status">附近通知已关闭。</p>
-    <p id="tracking-status" class="selection-hint" role="status">设备位置跟随已关闭。</p>
-  </section>
-</main>
-<footer>
-  <section id="data-status" aria-labelledby="metadata-title">
-    <h2 id="metadata-title">数据与时效</h2>
-    <ul id="data-notices" aria-live="polite"></ul>
-  <p id="load-status" role="status" aria-live="polite">正在读取并校验数据……</p>
-  <button id="reload" type="button">重新读取数据</button>
-
-    <details><summary>数据版本详情</summary><dl id="metadata" class="metadata"></dl></details>
-  </section>
-  <h2>读图说明</h2>
-  <p><a href="reading.html">字段定义、视觉编码与标准依据</a></p>
-  <p>来源：<a href="https://celestrak.org/">CelesTrak</a>、<a href="https://github.com/satvisorcom/satvisor-data">社区备用镜像</a>、<a href="https://open-meteo.com/">Open-Meteo</a>（<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>）、<a href="https://ssd.jpl.nasa.gov/planets/eph_export.html">JPL DE421</a>。</p>
-  <p><a href="https://github.com/beblugger/sjtu-transit-predictor/actions">构建状态</a> · <a href="https://github.com/beblugger/sjtu-transit-predictor">源代码</a> · <a href="https://map.sjtu.edu.cn/">交大电子地图</a></p>
-</footer>
-<div id="weather-tooltip" role="tooltip" hidden></div>
-<noscript><p>交互界面需要 JavaScript。</p></noscript>
+  <noscript>
+    <p class="noscript-banner">交大凌掠交互式预报与地图需要启用 JavaScript。</p>
+  </noscript>
 </body>
 </html>

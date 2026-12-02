@@ -94,7 +94,7 @@ def build_frontend(source: Path, data: Path, output: Path) -> dict:
         window.__firstScreenPacketRequest={filename:selected.filename,bytes};
       }
     }</script>\n""".replace('INITIAL_PACKET', script_json(initial['filename'] if initial else None))
-        html = html.replace('<meta name="theme-color" content="#193f64">', '<meta name="theme-color" content="#193f64">\n' + early)
+        html = re.sub(r'<meta\s+name="theme-color"[^>]*>', lambda m: m.group(0) + '\n' + early, html, count=1)
         inline = '<script>window.__firstScreenData.packet=' + script_json(packet) + ';</script>\n'
     inline += '<script type="module">\n' + runtime.replace('</script', '<\\/script') + '\n</script>\n'
     html = html.replace('</body>', inline + '</body>')
